@@ -16,12 +16,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  windows:
-    runs-on: windows-2025
+  deck-check:
+    name: Deck checks (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     defaults:
       run:
-        shell: pwsh
         working-directory: ygo-solver
     steps:
       - name: Check out YGO Solver
@@ -31,25 +35,43 @@ jobs:
           persist-credentials: false
 
       - name: Prepare the pinned engine and card data
-        run: .\run.ps1 setup
+        run: cargo setup
 
       - name: Check Rust formatting
         run: cargo fmt --check
 
+      - name: Check task formatting
+        run: cargo fmt --manifest-path tools/xtask/Cargo.toml --check
+
+      - name: Lint the setup tool
+        run: cargo clippy --manifest-path tools/xtask/Cargo.toml --locked --all-targets -- -D warnings
+
       - name: Lint the library and CLI
-        run: .\run.ps1 lint
+        run: cargo clippy --release --locked --lib --bins --no-deps -- -D warnings
+
+      - name: Search the README opening hand
+        run: cargo ygo search data/examples/mo-ye.json runs/mo-ye --summary
+
+      - name: Find Chixiao and Blackout after Imperm
+        run: cargo ygo find runs/mo-ye "69248256+0:8:14821890+1:16:10045474" --terminal --summary
+
+      - name: Verify the three example routes
+        run: cargo replay-example runs/replay
+
+      - name: Run all fifteen opening scenarios with a short budget
+        run: cargo hands runs/hands --edges 128 --threads 2 --profile
 
       - name: Compare end boards and replay skipped slot and position choices
-        run: .\run.ps1 deck-check --layouts
+        run: cargo deck-check --layouts
 
       - name: Compare both players' choices on a pull request
         if: github.event_name == 'pull_request'
-        run: .\run.ps1 deck-check --only sword-baronne gunkan sky-ash branded-vs-sword sword-vs-ryzeal
+        run: cargo deck-check --only sword-baronne gunkan sky-ash branded-vs-sword sword-vs-ryzeal
 
       - name: Compare all 43 starting positions
         if: github.event_name != 'pull_request'
-        run: .\run.ps1 deck-check --all --edges 25000
+        run: cargo deck-check --all --edges 25000
 
       - name: Resume the same paused positions on both sides
         if: github.event_name == 'workflow_dispatch'
-        run: .\run.ps1 deck-check --only sword-baronne gunkan sky-ash sword-vs-ryzeal --resume-at 12000 --edges 32000
+        run: cargo deck-check --only sword-baronne gunkan sky-ash sword-vs-ryzeal --resume-at 12000 --edges 32000

@@ -1,6 +1,7 @@
 mod bench;
 mod cli;
 mod commands;
+mod summary;
 
 #[cfg(not(any(feature = "system-allocator", feature = "allocation-meter")))]
 #[global_allocator]

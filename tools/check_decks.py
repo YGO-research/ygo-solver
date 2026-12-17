@@ -1,4 +1,4 @@
-"""整副牌的双边搜索等价检查。直接调用 Windows 发行版，不需要额外服务。
+"""整副牌的双边搜索等价检查。直接调用本机发行版，不需要额外服务。
 
 默认跑两份完整严格图、五个中途节点的完整后续、五副牌的三种起局和五场双方完整牌组对局。
 --all 加入特殊素材等起局。
@@ -11,13 +11,16 @@ from contextlib import closing
 import json
 import os
 from pathlib import Path
+import signal
 import sqlite3
 from statistics import median
 import subprocess
+import sysconfig
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
-BINARY = ROOT / "target/release/ygo-solver.exe"
+BINARY = ROOT / "target" / "release" / ("ygo-solver" + (sysconfig.get_config_var("EXE") or ""))
 CASES = ROOT / "data" / "deck_cases.json"
 
 
@@ -290,11 +293,58 @@ def terminal_key(view, field=False):
             tuple(view["deck"]), tuple(view["extra"]), tuple(map(tuple, view["chain"])))
 
 
+def check_interruption(exe, world, folder):
+    """用实际对局核对写锁、内存采样和可恢复的暂停。"""
+    def invoke(*args):
+        return json.loads(subprocess.check_output([exe, *args], cwd=ROOT))
+
+    command = [exe, "search", world, folder, "--mode", "exact",
+               "--progress-ms", "0", "--edges", "2000000"]
+    with subprocess.Popen(command, cwd=ROOT, stdout=subprocess.PIPE) as proc:
+        try:
+            deadline = time.monotonic() + 60
+            while proc.poll() is None and time.monotonic() < deadline:
+                if (folder / "search.sqlite3").exists():
+                    check = subprocess.run([exe, "status", folder], cwd=ROOT, capture_output=True)
+                    if not check.returncode and json.loads(check.stdout)["total"]["edges"] > 0:
+                        break
+                time.sleep(0.05)
+            else:
+                raise ValueError("未观察到正在搜索的已提交批次")
+            other = subprocess.run([exe, "resume", folder, "--edges", "1"], cwd=ROOT,
+                                   capture_output=True)
+            require(other.returncode != 0, "同一搜索目录出现两个写入者")
+            if os.name == "posix":
+                proc.send_signal(signal.SIGINT)
+                reason = "interrupt"
+            else:
+                require(invoke("pause", folder)["requested"], "未能请求暂停")
+                reason = "pause_requested"
+            raw, _ = proc.communicate(timeout=60)
+            require(proc.returncode == 0, f"暂停时进程异常退出 {proc.returncode}")
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+    paused = json.loads(raw)
+    require(paused["run"]["reason"] == reason and paused["current"]["pending"],
+            "求解器没有在可续搜的批次边界暂停")
+    require(paused["total"]["peak_private"] > 0 and paused["total"]["peak_resident"] > 0,
+            "进程内存采样无效")
+    resumed = invoke("resume", folder, "--edges", "128", "--progress-ms", "0")
+    require(resumed["run"]["start_edges"] == paused["total"]["edges"]
+            and resumed["total"]["edges"] > paused["total"]["edges"]
+            and not resumed["current"]["blocked"], "续搜位置不正确")
+    print(f"mo-ye  {reason}  写锁、内存与续搜通过", flush=True)
+
+
 def check_layouts(name, world, reference, opt, case):
     def invoke(*args):
         return json.loads(subprocess.check_output([opt.exe, *args], cwd=ROOT))
 
     report = {"case": name, "modes": {}}
+    if name == "mo-ye":
+        check_interruption(opt.exe, world, case / "pause check")
     modes = ["exact", "smart", "fast"]
     if reference and reference["walks"] != "infinite":
         modes.append("tree")
@@ -417,7 +467,7 @@ def main():
     parser = argparse.ArgumentParser(
         description=__doc__,
         epilog="只核对几个典型起局可用 --only sword-baronne gunkan sky-ash sword-vs-ryzeal")
-    parser.add_argument("--exe", type=Path, default=BINARY, help="新版 Windows 可执行文件")
+    parser.add_argument("--exe", type=Path, default=BINARY, help="待测的求解器可执行文件")
     parser.add_argument("--baseline", type=Path, help="用已有发行版替代同程序关闭预计算的对照")
     parser.add_argument("--plain", action="store_true", help="对照端同时关闭规则快路和内核连走")
     parser.add_argument("--detail", action="store_true", help="逐单元计时，核对各动作的脚本步数")
@@ -440,7 +490,7 @@ def main():
         p = getattr(opt, key)
         if p is not None:
             if not p.is_file():
-                parser.error(f"找不到 {p}，先运行 {ROOT / 'run.ps1'} build")
+                parser.error(f"找不到 {p}，请先执行 cargo build --release --locked 或指定可执行文件")
             setattr(opt, key, str(p.resolve()))
     if opt.edges <= 0 or opt.repeat <= 0:
         parser.error("回答上限和运行次数都要大于零")

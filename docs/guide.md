@@ -2,33 +2,42 @@
 
 [首页](../README.md) · [英文指南](guide.en.md) · [搜索性能复盘](performance.md) · [牌组等价检查](verification.md)
 
+<a id="setup"></a>
+
 ## 准备环境
 
-使用 Windows x64、PowerShell 7、Git 2.49 或更高版本和 [Rust stable MSVC](https://rustup.rs/)。在 Visual Studio Build Tools 中勾选「使用 C++ 的桌面开发」，安装 MSVC 和 Windows SDK。普通搜索无需 Python。
+Windows、Linux 和 macOS 使用相同的命令。需要 Git、[稳定版 Rust 与 Cargo](https://rustup.rs/) 和能编译本机程序的工具链。首次编译会处理全部卡片脚本，可能需要十几分钟。
 
-```powershell
+| 系统 | 本机编译工具 |
+| --- | --- |
+| Windows | Rust MSVC 工具链，Visual Studio Build Tools 中的「使用 C++ 的桌面开发」和 Windows SDK |
+| Linux | GCC 或 Clang、链接器、系统 C 开发头文件，例如 Debian 和 Ubuntu 的 `build-essential` |
+| macOS | Xcode Command Line Tools |
+
+```sh
 git clone https://github.com/YGO-research/ygo-solver.git
-Set-Location ygo-solver
-.\run.ps1 setup
-.\run.ps1 build
-$ygo = '.\target\release\ygo-solver.exe'
+cd ygo-solver
+cargo setup
+cargo ygo --help
 ```
 
-`setup` 按[依赖清单](../tools/sources.json)准备同级的引擎和 14 个卡库文件，并校验 SHA-256。引擎会停在固定提交上。已有版本或文件内容不符时，脚本会停下并保留原文件。首次编译需要处理全部卡片脚本，可能要十几分钟。
+`cargo setup` 只依赖 Git 和 Rust 工具链。它按[依赖清单](../tools/sources.json)获取同级的规则引擎，校验 14 个卡库文件的 SHA-256，下载缺失的文件。引擎提交或卡库内容不符时会停止，不会覆盖已有文件。依赖齐全后可以离线重复运行。
 
 ```text
 workspace/
 ├── ygo-solver/
 │   ├── data/examples/                首页练习
 │   ├── data/inputs/                  五副牌的固定起局
-│   └── target/release/ygo-solver.exe
+│   └── target/release/               本机编译产物
 └── ygopro-core-rust/
-    └── data/external/BabelCDB/        本机卡库
+    └── data/external/BabelCDB/       本机卡库
 ```
 
-已有独立卡库时，可将 `YGO_ROOT` 设为包含 `external/BabelCDB` 的目录。引擎和卡库已备好时，直接执行 `build`。编译时会预载卡库。在原目录更新卡库后，请重新编译，或给命令加上 `--fresh-cards` 直接读取 SQLite 文件。
+在仓库根目录运行下文命令。`cargo ygo` 自动构建并启动发行版，`--summary` 只显示主要字段。需要完整 JSON 时，去掉这个选项。频繁调用时可执行 `cargo install --path . --locked`，将下文的 `cargo ygo` 换成 `ygo-solver`，直接启动程序。多次请求还可以共用一个 `serve` 进程。
 
-以下示例均在仓库根目录、同一个 PowerShell 窗口运行。`search`、`branch` 和导出文件都需要新路径。续搜和回放请使用生成记录时的程序、引擎和卡库。求解器只读取当前格式，不迁移其他格式的快照或搜索库。
+已有独立卡库时，可将 `YGO_ROOT` 设为包含 `external/BabelCDB` 的目录。编译时会预载卡库。在原目录更新卡库后，请重新编译，或加上 `--fresh-cards` 直接读取 SQLite 文件。
+
+`search`、`branch` 和导出文件都需要新路径。续搜和回放请使用生成记录时的程序、引擎和卡库。求解器只读取当前格式，不迁移其他格式的快照或搜索库。
 
 <a id="opening"></a>
 
@@ -38,14 +47,12 @@ workspace/
 
 已运行首页命令时直接看下一节。新建搜索时执行以下命令。
 
-```powershell
-$run = '.\runs\mo-ye'
-$result = & $ygo search .\data\examples\mo-ye.json $run --progress-ms 0 | ConvertFrom-Json
-$result.current | Select-Object complete, scoped, field_groups, resource_groups, end_scenes
-(& $ygo graph $run | ConvertFrom-Json).graph | Select-Object terminal_walks, cycles
+```sh
+cargo ygo search data/examples/mo-ye.json runs/mo-ye --summary
+cargo ygo graph runs/mo-ye
 ```
 
-预期 `complete=True`、`scoped=True`。默认 `smart` 在本例中主动合并了选项，当前范围已搜完。素材可以反复选中、退选后再确认，因此 `terminal_walks` 为 `infinite`，终场数量仍然有限。
+预期 `complete=true`、`scoped=true`。默认 `smart` 在本例中主动合并了选项，当前范围已搜完。素材可以反复选中、退选后再确认，因此 `terminal_walks` 为 `infinite`，终场数量仍然有限。
 
 <a id="endings"></a>
 
@@ -59,22 +66,19 @@ $result.current | Select-Object complete, scoped, field_groups, resource_groups,
 
 `field` 看一方怪兽区和魔陷区的卡名、数量、表里、指示物和每张卡附带的超量素材。`resources` 还包括双方手牌、墓地、除外、生命值、主卡组和额外卡组剩余张数等。两种分组都忽略格位、表侧攻守、手牌及各区域内的排列和素材堆叠顺序。计数来自[场面记录](../src/search/view.rs)，分到同一组的路线仍可能用过不同效果或拥有不同的下一张抽牌。
 
-```powershell
-$fields = & $ygo scenes $run --group field | ConvertFrom-Json
-$fields.scenes | Format-Table id, node, variants
-& $ygo trace $run $fields.scenes[0].node --decisions
-& $ygo scenes $run --terminal --group resources --limit 5
-& $ygo scenes $run --terminal --group exact --card 69248256 --limit 5
+```sh
+cargo ygo scenes runs/mo-ye --group field --summary
+cargo ygo scenes runs/mo-ye --group resources --limit 5 --summary
+cargo ygo scenes runs/mo-ye --group exact --card 69248256 --limit 5 --summary
 ```
 
 `--group` 直接查询终场。`group_count` 是符合条件的总组数，`matched_scenes` 是分组前的记录数。每组的 `variants` 是该组的具体记录数，`node` 和 `board` 来自实际路线。用 `--after` 接上 `next_after` 翻页。`exact` 查询只列已有的具体记录。查询不会替你补搜被略去的格位。
 
 要枚举全部原始选择，请另开严格搜索。也可以直接在已有的严格记录上使用上述两种分组。
 
-```powershell
-$full = '.\runs\mo-ye-exact'
-& $ygo search .\data\examples\mo-ye.json $full --mode exact --progress-ms 0
-(& $ygo status $full --details | ConvertFrom-Json).current
+```sh
+cargo ygo search data/examples/mo-ye.json runs/mo-ye-exact --mode exact --summary
+cargo ygo status runs/mo-ye-exact --details --summary
 ```
 
 此时 `end_scenes=1067`，仍是 29 组双方资源和 9 种我方场面。例如“赤霄＋盖放暗转”在严格记录中有 7 个怪兽落点、2 种攻守、5 个盖放格、2 种莫邪抽卡选择、2 种泡影去向，合计 280 条。严格模式的 `scenes --terminal` 默认列具体记录。正在进行的搜索可用 `status --details` 查看已记录的分组数。
@@ -83,13 +87,16 @@ $full = '.\runs\mo-ye-exact'
 
 ## 找到赤霄和暗转同时留场的路线
 
-```powershell
-$hit = & $ygo find $run '69248256+0:8:14821890' --terminal | ConvertFrom-Json
-$node = $hit.matches[0].node
-(& $ygo trace $run $node --decisions | ConvertFrom-Json).steps |
-    Format-Table node, actor, prompt, index
-& $ygo export $run $node .\runs\finish.json
-& $ygo verify .\runs\finish.json
+```sh
+cargo ygo find runs/mo-ye "69248256+0:8:14821890" --terminal --summary
+```
+
+记下输出中的 `node`。下面以一次实测的 `467` 为例，运行时请换成本次搜索返回的节点号。
+
+```sh
+cargo ygo trace runs/mo-ye 467 --decisions --summary
+cargo ygo export runs/mo-ye 467 runs/finish.json
+cargo ygo verify runs/finish.json
 ```
 
 `69248256` 指我方怪兽区的赤霄，`0:8:14821890` 指我方魔陷区的相剑暗转。`find` 默认给出已记录的一条匹配路线。去掉 `--terminal` 可查途中场面，加 `--limit 5` 可多看几条。搜索仍有待办时，查不到目标只能说明当前记录里还没有。
@@ -106,32 +113,22 @@ $node = $hit.matches[0].node
 
 ### 第 8 种场面里，泡影用掉了吗？
 
-沿用首页示例的 `$ygo` 和 `$run`。在「赤霄＋盖放的暗转」后面加一个条件，分别查对手手牌（`1:2`）和墓地（`1:16`）里的无限泡影（`10045474`）。
+沿用首页示例的 `runs/mo-ye`。在「赤霄＋盖放的暗转」后面加一个条件，分别查对手手牌（`1:2`）和墓地（`1:16`）里的无限泡影（`10045474`）。
 
-```powershell
-$board = '69248256+0:8:14821890'
-$held = & $ygo find $run "$board+1:2:10045474" --terminal --limit 10 | ConvertFrom-Json
-$used = & $ygo find $run "$board+1:16:10045474" --terminal --limit 10 | ConvertFrom-Json
-$held.matches.Count
-$used.matches.Count
+```sh
+cargo ygo find runs/mo-ye "69248256+0:8:14821890+1:2:10045474" --terminal --limit 10 --summary
+cargo ygo find runs/mo-ye "69248256+0:8:14821890+1:16:10045474" --terminal --limit 10 --summary
 ```
 
-默认 `smart` 搜完后，两次查询各返回 4 条终场记录。泡影在墓地只能说明它已经离开了手牌。要看它何时发动、选了谁，取一条记录，导出发动前的快照。这次要查看完整操作，因为选择目标时只有一个选项，`--decisions` 会略过这一步。
+默认 `smart` 搜完后，两次查询各返回 4 条终场记录。泡影在墓地只能说明它已经离开了手牌。这次搜索中，对手墓地有泡影的第一条记录是节点 `467`。查看它的完整回放，找到 `Chain 10045474` 所在行，记下父节点 `43`。下面两处编号都要以你的输出为准。这次要查看完整操作，因为选择目标时只有一个选项，`--decisions` 会略过这一步。
 
-```powershell
-$node = $used.matches[0].node
-$steps = (& $ygo trace $run $node | ConvertFrom-Json).steps
-$imperm = $steps | Where-Object { $_.answer.Chain.source.code -eq 10045474 }
-$before = '.\runs\before-imperm.json'
-& $ygo export $run $imperm.parent $before
-$state = & $ygo inspect $before --single | ConvertFrom-Json
-$state.board.cards | Where-Object location -eq 4 | Format-Table code, sequence
-
-$target = $steps | Where-Object { $_.actor -eq 1 -and $_.prompt -eq 'SelectCard' }
-$target.answer.Cards.cards[0].code
+```sh
+cargo ygo trace runs/mo-ye 467 --summary
+cargo ygo export runs/mo-ye 43 runs/before-imperm.json
+cargo ygo inspect runs/before-imperm.json --single
 ```
 
-快照里已有莫邪（`20001443`）和相剑衍生物（`20001444`）。这条路线里，对手只选过一次卡，最后一行输出的目标是莫邪（`20001443`）。泡影发动时衍生物已经在场，所以还能继续同调赤霄。要看对手直接连锁莫邪的分支，可对照下文的路线 A。
+快照里已有莫邪（`20001443`）和相剑衍生物（`20001444`）。回放中对手的 `SelectCard` 行显示，目标是莫邪（`20001443`）。泡影发动时衍生物已经在场，所以还能继续同调赤霄。要看对手直接连锁莫邪的分支，可对照下文的路线 A。
 
 <a id="replay"></a>
 
@@ -172,37 +169,17 @@ $target.answer.Cards.cards[0].code
 | B | 放行莫邪，连锁赤霄发动泡影 | 赤霄 | 泰阿、青眼白龙 | 30 |
 | C | 保留泡影 | 赤霄、盖放的暗转 | 泰阿、青眼白龙 | 34 |
 
-同一终场可能由不同的连锁顺序到达。要逐步核对这三条路线，可以用 `--single` 让每个实际询问都停下，再按原菜单的下标作答。下面的数组只适用于这份固定起局和当前的动作顺序。连续的 `0` 各自代表当时菜单的第一项，可能是选卡、确认，也可能是放行。
+同一终场可能由不同的连锁顺序到达。可选的[回放工具](../tools/replay_example.py)需要 Python 3.10 或更高版本。它通过 `--single` 在每个询问处停下，按原菜单下标作答，保存每步快照并核对三条路线。
 
-```powershell
-$show = @(0,4,0,0,1,0)
-$synchro = @(0,0,0,0,0,0,0,1,0,6,0,0,0,1,1)
-$lines = [ordered]@{
-    A = $show + @(1) + (@(0) * 8)
-    B = $show + $synchro + @(1) + (@(0) * 8)
-    C = $show + $synchro + (@(0) * 13)
-}
-
-$dest = New-Item -ItemType Directory -Path .\runs\replay
-foreach ($label in $lines.Keys) {
-    $state = '.\data\examples\mo-ye.json'
-    $step = 0
-    foreach ($choice in $lines[$label]) {
-        $step++
-        $file = Join-Path $dest.FullName "$label-$step.json"
-        & $ygo step $state $choice $file --single | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "$label / $step" }
-        $state = $file
-    }
-    & $ygo verify $state
-}
+```sh
+cargo replay-example runs/replay
 ```
 
 每次 `verify` 都应返回 `verified=true` 和 `TurnEnd`。A 的第 6 步是莫邪展示泰阿后，B 的第 21 步是赤霄加入连锁后。分别查看两个响应窗口，席位 1 的下标 `0` 是放行，`1` 是发动泡影。
 
-```powershell
-(& $ygo inspect .\runs\replay\A-6.json --single | ConvertFrom-Json).actions
-(& $ygo inspect .\runs\replay\B-21.json --single | ConvertFrom-Json).actions
+```sh
+cargo ygo inspect runs/replay/A-6.json --single --summary
+cargo ygo inspect runs/replay/B-21.json --single --summary
 ```
 
 整局的 9 种场面从尚未出牌时算起，包括盖放泰阿、直接结束等选项。固定路线 A 中莫邪的落点，展示泰阿后再搜，只剩 5 种我方场面。对手当场连锁泡影时只剩 1 种。
@@ -213,21 +190,19 @@ foreach ($label in $lines.Keys) {
 
 如果还没有 `A-6.json`，先按[回放步骤](#replay)生成快照。从莫邪展示泰阿后开始，先搜一小段，再单独搜对手连锁泡影的分支。
 
-```powershell
-$window = '.\runs\window'
-& $ygo search .\runs\replay\A-6.json $window --mode exact --edges 256 --progress-ms 0
-(& $ygo here $window | ConvertFrom-Json).choices
-$early = & $ygo branch $window 0 .\runs\early --action 1 --progress-ms 0 | ConvertFrom-Json
-$early.current | Select-Object complete, end_scenes
+```sh
+cargo ygo search runs/replay/A-6.json runs/window --mode exact --edges 256 --summary
+cargo ygo here runs/window
+cargo ygo branch runs/window 0 runs/early --action 1 --summary
 ```
 
 此处节点 0 就是快照所在的时点。选定这次泡影后只剩 1 种终场。`branch` 新建独立目录，原图仍可继续。想留在原图中，使用 `focus` 切换入口。
 
-```powershell
-& $ygo focus $window 0 --action 0
-& $ygo resume $window --edges 5000
-& $ygo focus $window --home
-& $ygo status $window
+```sh
+cargo ygo focus runs/window 0 --action 0
+cargo ygo resume runs/window --edges 5000 --summary
+cargo ygo focus runs/window --home
+cargo ygo status runs/window --summary
 ```
 
 `focus --back` 回到上一入口，`--home` 回到整张图的根。`resume` 只处理当前入口下的待办。`--action` 是原菜单下标，`--choice` 是筛选后的下标。换局面前先看 `here` 或 `node` 的实际选项。
@@ -246,21 +221,39 @@ $early.current | Select-Object complete, end_scenes
 | 转生炎兽 | [空场](../data/inputs/salam-open.json) | [手坑](../data/inputs/salam-ash.json) | [场上效果](../data/inputs/salam-field.json) |
 | 雷火沸动 | [空场](../data/inputs/ryzeal-open.json) | [手坑](../data/inputs/ryzeal-ash.json) | [场上效果](../data/inputs/ryzeal-field.json) |
 
-下面用相剑对鲜花女男爵。换局面时，把 `sword-field.json` 替换成选中的文件名，并给 `$deck` 换个新路径。第一次运行最多记录 5,000 次回答，之后用 `resume` 继续。
+下面用相剑对鲜花女男爵。换局面时，把 `sword-field.json` 替换成选中的文件名，并把 `runs/sword` 换成新目录。第一次运行最多记录 5,000 次回答，之后用 `resume` 继续。
 
-```powershell
-$deck = '.\runs\sword'
-& $ygo search .\data\inputs\sword-field.json $deck --mode exact --edges 5000 --profile
-& $ygo status $deck
-& $ygo resume $deck --edges 5000
-& $ygo profile $deck --run 1
-& $ygo choices $deck --actor 1
-& $ygo steps $deck
+```sh
+cargo ygo search data/inputs/sword-field.json runs/sword --mode exact --edges 5000 --profile --summary
+cargo ygo status runs/sword --summary
+cargo ygo resume runs/sword --edges 5000 --summary
+cargo ygo profile runs/sword --run 1
+cargo ygo choices runs/sword --actor 1
+cargo ygo steps runs/sword
 ```
 
 - `--edges` 限制本次新写入的回答数，单选也计入。工作线程试算的回答可能更多。`--ms` 可以另设时间预算。
-- 可在另一个窗口执行 `& .\target\release\ygo-solver.exe pause .\runs\sword`。等当前批次保存后再用 `resume` 或 `focus`。
+- 按 Ctrl+C 或在另一个终端执行 `cargo ygo pause runs/sword`。等当前批次保存后再用 `resume` 或 `focus`。
 - `--profile` 记录阶段计时。`choices` 按动作类型统计，`steps` 按深度统计。希望看到内核细分时，用 `--hotspots` 单独复跑。
+
+### 批量推演与内存预算
+
+用 `cargo hands` 可以一次运行 15 个固定起局。它和 `cargo deck-check`、`cargo replay-example` 都需要 Python 3.10 或更高版本。工具会自动查找解释器，也可以用环境变量 `PYTHON` 指定路径。
+
+```sh
+cargo hands runs/batch --mode smart --edges 50000 --profile
+```
+
+每个起局写入独立子目录。汇总在 `summary.jsonl`，开启 `--profile` 还会生成 `choices.json`、`steps.json` 和 `timing.json`。用 `cargo ygo resume runs/batch/branded-ash --edges 5000 --summary` 继续其中一局。
+
+要先探索前三层分支，再导入五个对灰起局，可以运行下面两条命令。预算包含已导入的回答。
+
+```sh
+cargo ygo probe data/five.json runs/probe
+cargo hands runs/from-probe --probe runs/probe --edges 50000
+```
+
+`--memory-mb` 控制搜索和缓存的软预算。Windows 读取进程私有提交量，Linux 使用匿名驻留内存加交换量，macOS 使用物理内存占用（physical footprint）。`peak_resident` 另记峰值驻留内存。比较性能时请固定系统和硬件。
 
 <a id="modes"></a>
 
@@ -289,4 +282,4 @@ $deck = '.\runs\sword'
 
 只想改变起手时，`search` 可接受 `--hand "卡号|卡号"` 和 `--opp-hand "卡号|卡号"`。我方从牌组已有副本中取牌，指定数量不能超过起手数。少写的部分仍按牌序补齐。对手缺少指定卡时可替换起手占位牌。
 
-已有连锁、次数限制或墓地历史时，请从 `export` 得到的快照继续。手填场面无法补回此前的操作。快照与路线可能包含双方的私有信息，分享前请看[安全与隐私](../SECURITY.md)。其余参数见 `& $ygo --help`。
+已有连锁、次数限制或墓地历史时，请从 `export` 得到的快照继续。手填场面无法补回此前的操作。快照与路线可能包含双方的私有信息，分享前请看[安全与隐私](../SECURITY.md)。其余参数见 `cargo ygo --help`。

@@ -14,12 +14,14 @@
 
 ## 准备 PR
 
-只改文档或插图时，请检查相对链接、实际命令和窄屏显示。改动搜索逻辑时，先按[指南](docs/guide.md)准备依赖，再从仓库根目录运行以下命令。牌组检查还需要 Python 3.12。
+只改文档或插图时，请检查相对链接、实际命令和窄屏显示。改动搜索逻辑时，先按[指南](docs/guide.md)准备依赖，再从仓库根目录运行以下命令。牌组检查还需要 Python 3.10 或更高版本。
 
-```powershell
+```sh
 cargo fmt --check
-.\run.ps1 lint
-.\run.ps1 deck-check --only sword-baronne gunkan sky-ash
+cargo fmt --manifest-path tools/xtask/Cargo.toml --check
+cargo clippy --manifest-path tools/xtask/Cargo.toml --locked --all-targets -- -D warnings
+cargo clippy --release --locked --lib --bins --no-deps -- -D warnings
+cargo deck-check --only sword-baronne gunkan sky-ash
 ```
 
 - 改判重、选材或规则推进时，选[相关起局](docs/verification.md)核对双方的合法回答和后续。说明哪些图搜完、哪些只比较了前缀。
@@ -36,6 +38,6 @@ cargo fmt --check
 
 Issues and pull requests are welcome in Chinese or English. Share a public starting position, mode, limits, relevant prior actions and the first prompt where the behavior diverges. For a combo request, describe the target, the resources you can spend and which opposing replies the line must survive. Check [privacy guidance](SECURITY.md) before sharing files.
 
-For documentation changes, check links, examples and narrow screens. For code, run the PowerShell commands above after setup. Deck checks need Python 3.12. Include [relevant deck comparisons](docs/verification.md#english) and distinguish complete graphs from budgeted prefixes.
+For documentation changes, check links, examples and narrow screens. For code, run the Cargo commands above after `cargo setup`. Deck checks need Python 3.10 or later. Include [relevant deck comparisons](docs/verification.md#english) and distinguish complete graphs from budgeted prefixes.
 
 Keep the input, engine, thread count and limits fixed when comparing performance. Report median timings, evaluated answers and stored answers. Use `--baseline` for a build with the same record format. When the format changes, check creation, pause, resume and replay. Send engine changes to the [engine repository](https://github.com/YGO-research/ygopro-core-rust).

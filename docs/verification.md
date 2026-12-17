@@ -6,12 +6,12 @@
 
 ## 怎么跑
 
-按[指南](guide.md)准备好引擎和卡库，另安装 Python 3.12。在仓库根目录用 PowerShell 7 执行。`deck-check` 默认先编译发行版。
+按[指南](guide.md#setup)准备引擎和卡库，安装 Python 3.10 或更高版本。从仓库根目录运行下列命令。`cargo deck-check` 默认先编译发行版，从 Cargo 的构建结果读取可执行文件路径。
 
-```powershell
-.\run.ps1 deck-check --only sword-baronne gunkan sky-ash
-.\run.ps1 deck-check --all --edges 25000
-.\run.ps1 deck-check --only sword-baronne gunkan sky-ash sword-vs-ryzeal --resume-at 12000 --edges 32000
+```sh
+cargo deck-check --only sword-baronne gunkan sky-ash
+cargo deck-check --all --edges 25000
+cargo deck-check --only sword-baronne gunkan sky-ash sword-vs-ryzeal --resume-at 12000 --edges 32000
 ```
 
 默认对照在同一个程序内关闭和开启卡组预计算。两边使用相同起局、种子、模式和预算。要检查另一项优化，可用 `--baseline` 指向使用相同记录格式的对照程序。
@@ -54,9 +54,9 @@
 
 ## 选格和攻守约简
 
-```powershell
-.\run.ps1 deck-check --layouts
-.\run.ps1 deck-check --layouts --only mo-ye gunkan --out .\target\layout-check
+```sh
+cargo deck-check --layouts
+cargo deck-check --layouts --only mo-ye gunkan --out target/layout-check
 ```
 
 这项检查独立于上面的卡组预计算对照。它使用七个完整起局和首页的莫邪练习，每个起局分别跑 `exact`、`smart` 和 `fast`。四个终止路线有限的参考起局还会跑 `tree`。只比较搜完的图，跑到 200 万条回答还留有待办就报错。`tree` 会保留重复路径，在可无限退选的起局中应设置预算。
@@ -70,7 +70,7 @@
 
 ## 自动检查
 
-[Windows 工作流](../.github/workflows/deck-check.yml)执行上述八组约简对照，再对 PR 检查 5 个起局，对主分支检查 43 个。手动运行还会比较 4 个断点。只改文档、素材等忽略路径时跳过编译。
+[GitHub Actions](../.github/workflows/deck-check.yml) 在 Windows、Linux 和 macOS 上分别准备引擎与卡库、编译、验证首页示例并执行八组约简对照。莫邪用例还检查写锁、内存采样和暂停恢复。Linux 和 macOS 使用 `SIGINT`，Windows 使用 `pause` 命令。PR 检查 5 个起局，主分支检查 43 个。手动运行还会比较 4 个断点。只改文档、素材等忽略路径时跳过编译。
 
 <a id="english"></a>
 
@@ -78,16 +78,16 @@
 
 [English home](../README.en.md) · [Build guide](guide.en.md) · [Layout timings](benchmarks/layouts.csv) · [Precomputation timings](benchmarks/deck-plan.csv)
 
-Install Python 3.12 in addition to the normal build tools. Run the PowerShell commands above from the repository root. The first checks three cases, the second covers all 43, and the third resumes four pairs from copies of the same paused graph. The budget for a resumed prefix includes answers already stored.
+Install Python 3.10 or later in addition to the normal build tools. Run the Cargo commands above from the repository root. The first checks three cases, the second covers all 43, and the third resumes four pairs from copies of the same paused graph. The budget for a resumed prefix includes answers already stored.
 
 The default run compares the same executable with deck precomputation off and on. Use `--baseline PATH` to compare another binary that writes the same record format. `--plain --detail` disables additional shortcuts in the control and checks script steps. Drop `--detail` when timing. `--repeat 3` alternates run order and reports per-case medians. Save a summary with `--report FILE` or keep both databases with `--out DIR`. Use a fresh path.
 
 The default suite has 27 fixtures. With `--all`, the seven complete graphs must match on every reachable decision, response, intermediate change and end state. The checker compares scene contents and terminal flags directly and checks counts against the fixed reference values. A `-tail` fixture starts partway through a turn. A cycle with an exit allows infinitely many walks to finite end boards. The 36 budgeted comparisons cover only the recorded prefix, including pending work. The README exercise is separate. The Branded opening benchmark now uses [five starting cards against Ash Blossom](performance.md#branded-ash). The `branded-tail` regression begins 15 answers into a different duel.
 
-To repeat the earlier deck precomputation comparison, run `.\run.ps1 deck-check --all --edges 50000 --repeat 3`. The precomputation CSV contains 129 initial pairs and 84 additional pairs for the 12 initially slower fixtures. For the headline totals, use `series=initial`, take each fixture’s median `wall_ms` separately for `deck_plan=off` and `on`, then sum by `coverage`. Keep the targeted follow-up separate.
+To repeat the earlier deck precomputation comparison, run `cargo deck-check --all --edges 50000 --repeat 3`. The precomputation CSV contains 129 initial pairs and 84 additional pairs for the 12 initially slower fixtures. For the headline totals, use `series=initial`, take each fixture’s median `wall_ms` separately for `deck_plan=off` and `on`, then sum by `coverage`. Keep the targeted follow-up separate.
 
-Run `.\run.ps1 deck-check --layouts` to compare the seven complete fixtures and the Mo Ye exercise across `exact`, `smart` and `fast`. It also runs `tree` on the four fixtures with finite reference walk counts. The checker verifies that every retained board occurs in the exact search. It computes resource and field sets independently, checks paginated representatives and replays automatically skipped slot and battle position choices. It preserves each Xyz Monster’s material multiset while ignoring stack order. Passing these fixtures only establishes agreement for the cases compared.
+Run `cargo deck-check --layouts` to compare the seven complete fixtures and the Mo Ye exercise across `exact`, `smart` and `fast`. It also runs `tree` on the four fixtures with finite reference walk counts. The checker verifies that every retained board occurs in the exact search. It computes resource and field sets independently, checks paginated representatives and replays automatically skipped slot and battle position choices. It preserves each Xyz Monster’s material multiset while ignoring stack order. Passing these fixtures only establishes agreement for the cases compared.
 
 The README timing comparison uses three pairs per case and mode on Windows 10 x64 with a Ryzen 7 9800X3D. It compares the previous release build with the updated defaults. Each pair alternates run order and uses fresh directories, automatic concurrency, `--profile --progress-ms 0 --edges 8000000 --disk-mb 4096`. All 96 searches finished. Compare the median `wall_ms` for each `fixture`, `mode` and `build` in [the timing data](benchmarks/layouts.csv). Three short `fast` cases were about 1–3.5 ms slower. The old executable is not bundled.
 
-The Windows workflow runs the eight layout comparisons plus five precomputation cases on pull requests and 43 on the main branch. A manual run adds four resume checks. Documentation-only changes skip compilation.
+The workflow runs on Windows, Linux and macOS. Each platform checks setup, the README example, eight layout comparisons, locking, memory sampling and pause/resume. The pause check uses SIGINT on Unix and the pause command on Windows. Pull requests run five precomputation cases and the main branch runs all 43. A manual run adds four resume checks. Documentation-only changes skip compilation.

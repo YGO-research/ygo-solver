@@ -9,6 +9,9 @@ use ygo_solver::{
 };
 
 const HELP: &str = r#"YGO Solver · 游戏王单回合求解器，席位与动作下标从 0 起
+  ygo-solver search data/examples/mo-ye.json runs/mo-ye --summary
+  ygo-solver find runs/mo-ye "69248256+0:8:14821890" --terminal --summary
+  --summary 在 search、resume、branch、extend、status、scenes、find、trace、inspect、step 中显示简表，默认输出 JSON
   ygo-solver demo [新目录]               搜索灰流丽响应和手限弃牌的回合末路径
   ygo-solver inspect <样例或文件> [选项]  查看状态和下一页动作
   ygo-solver step <样例或文件> <序号> <新文件> [--single]
@@ -302,7 +305,11 @@ fn serve() -> Result<()> {
     Ok(())
 }
 pub fn run() -> Result<()> {
-    let args: Vec<_> = env::args().skip(1).collect();
+    let mut args: Vec<_> = env::args().skip(1).collect();
+    let brief = args.iter().any(|a| a == "--summary");
+    if brief {
+        args.retain(|a| a != "--summary");
+    }
     let Some(cmd) = args.first().map(String::as_str) else {
         println!("{HELP}\n\n{}", crate::commands::HELP);
         return Ok(());
@@ -311,14 +318,21 @@ pub fn run() -> Result<()> {
         println!("{HELP}\n\n{}", crate::commands::HELP);
         return Ok(());
     }
+    if brief && !crate::summary::supports(cmd) {
+        return Err(format!("{cmd} 不支持 --summary"));
+    }
     if cmd == "serve" && args.len() == 1 {
         return serve();
     }
     let output = crate::commands::run(&args).map_err(|e| e.to_string())?;
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&output).map_err(|e| e.to_string())?
-    );
+    if brief {
+        crate::summary::print(cmd, &output);
+    } else {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&output).map_err(|e| e.to_string())?
+        );
+    }
     Ok(())
 }
 

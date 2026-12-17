@@ -1,4 +1,4 @@
-"""Render the README benchmark figures on Windows with Python 3.12 and Pillow."""
+"""Render the README benchmark figures with Python and Pillow."""
 
 import argparse
 import csv
@@ -88,8 +88,21 @@ def coverage():
 
 @cache
 def font(cjk, bold, size):
-    names = ("msyh.ttc", "msyhbd.ttc") if cjk else ("segoeui.ttf", "segoeuib.ttf")
-    return ImageFont.truetype(names[bold], round(size * SCALE))
+    if cjk:
+        families = [("msyh.ttc", "msyhbd.ttc"),
+                    ("NotoSansCJK-Regular.ttc", "NotoSansCJK-Bold.ttc"),
+                    ("NotoSansSC-Regular.otf", "NotoSansSC-Bold.otf"),
+                    ("PingFang.ttc", "PingFang.ttc")]
+    else:
+        families = [("segoeui.ttf", "segoeuib.ttf"),
+                    ("Arial.ttf", "Arial Bold.ttf"),
+                    ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf")]
+    for family in families:
+        try:
+            return ImageFont.truetype(family[bold], round(size * SCALE))
+        except OSError:
+            continue
+    raise SystemExit("Install Noto Sans CJK and DejaVu Sans to render benchmark charts.")
 
 
 def px(*coords):
@@ -110,8 +123,12 @@ class Figure:
         return en if self.en else zh
 
     def text(self, x, y, value, size=16, color=FG, bold=False, anchor="l", limit=None):
-        face = font(any(ord(c) >= 0x3000 for c in value), bold, size)
+        cjk = any(ord(c) >= 0x3000 for c in value)
+        face = font(cjk, bold, size)
         left, top, right, bottom = self.draw.textbbox((0, 0), value, font=face)
+        if limit and right - left > limit * SCALE:
+            face = font(cjk, bold, max(11, size * limit * SCALE / (right - left) - 0.5))
+            left, top, right, bottom = self.draw.textbbox((0, 0), value, font=face)
         width = right - left
         tx = round(x * SCALE - {"l": 0, "r": width, "m": width / 2}[anchor])
         ty = round(y * SCALE - (bottom - top) / 2)

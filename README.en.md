@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="Cargo.toml"><img src="https://img.shields.io/badge/Rust-2024-C65D35?style=flat-square&amp;logo=rust&amp;logoColor=white&amp;labelColor=24292F" alt="Rust edition 2024"></a>
-  <a href="docs/guide.en.md"><img src="https://img.shields.io/badge/Windows-x64-2874C2?style=flat-square&amp;labelColor=24292F" alt="Windows x64"></a>
+  <a href="docs/guide.en.md"><img src="https://img.shields.io/badge/OS-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-2874C2?style=flat-square&amp;labelColor=24292F" alt="Windows, Linux, macOS"></a>
   <a href="https://github.com/YGO-research/ygopro-core-rust"><img src="https://img.shields.io/badge/Engine-ygopro--core--rust-087F75?style=flat-square&amp;labelColor=24292F" alt="Engine: ygopro-core-rust"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0--or--later-6554C0?style=flat-square&amp;labelColor=24292F" alt="AGPL-3.0-or-later"></a>
 </p>
@@ -59,42 +59,30 @@ The search mode determines which branches to explore. Grouping determines how to
 
 ## Quick start
 
-On Windows x64, install PowerShell 7, Git 2.49 or later and [stable Rust with MSVC](https://rustup.rs/). Select **Desktop development with C++** in Visual Studio Build Tools.
+The same commands work on Windows, Linux and macOS. Install Git, [stable Rust](https://rustup.rs/) and the [native build tools](docs/guide.en.md#setup) for your platform. Searching a turn requires no Python.
 
-### Search the hand from the animation
-
-Run these commands in PowerShell. `setup` downloads the engine and card databases. The first build compiles all card scripts and can take over ten minutes.
-
-```powershell
+```sh
 git clone https://github.com/YGO-research/ygo-solver.git
-Set-Location ygo-solver
-.\run.ps1 setup
-.\run.ps1 build
-
-$ygo = '.\target\release\ygo-solver.exe'
-$run = '.\runs\mo-ye'
-$result = & $ygo search .\data\examples\mo-ye.json $run --progress-ms 0 | ConvertFrom-Json
-$result.current | Select-Object complete, field_groups, resource_groups, end_scenes
+cd ygo-solver
+cargo setup
+cargo ygo search data/examples/mo-ye.json runs/mo-ye --summary
 ```
 
-The default mode is `smart`. Expect `True` for `complete`, followed by `9`, `29` and `53`. Choose a new path for `$run` each time you start a fresh search. To continue a paused search, run `& $ygo resume $run`.
+`cargo setup` fetches the pinned engine and verifies the card databases. `cargo ygo` builds and runs the solver. The first build compiles every card script and can take over ten minutes.
+
+The default mode is `smart`. For this hand, expect `complete=true`, `field_groups=9`, `resource_groups=29` and `end_scenes=53`. Omit `--summary` for full JSON. Start each new search in a fresh directory. To continue a paused search, run `cargo ygo resume runs/mo-ye --summary`.
 
 ### Find a line where your opponent used Imperm
 
-In the same PowerShell session, look for Chixiao and Blackout on your field with Imperm in your opponent’s Graveyard. Filter the replay to show only your opponent’s decisions.
+Look for Chixiao and Blackout on your field with Imperm in your opponent’s Graveyard.
 
-```powershell
-$goal = '69248256+0:8:14821890+1:16:10045474'
-$hit = & $ygo find $run $goal --terminal | ConvertFrom-Json
-$node = $hit.matches[0].node
-(& $ygo trace $run $node --decisions | ConvertFrom-Json).steps |
-    Where-Object actor -eq 1 |
-    Format-Table prompt, index
+```sh
+cargo ygo find runs/mo-ye "69248256+0:8:14821890+1:16:10045474" --terminal --summary
 ```
 
-The two `SelectChain` choices are `0` and `1`. Your opponent let Mo Ye resolve, then activated Imperm after the Token appeared. This line works against that timing. To test an earlier Imperm, search the branch where your opponent chains it to Mo Ye. [Check the timing and target](docs/guide.en.md#imperm).
+Read the two rows for player 1. The opponent passed (`Pass`), then activated Imperm (`Chain 10045474`) after the Token appeared. [Check the target](docs/guide.en.md#imperm) or [search from the response window](docs/guide.en.md#branch) to try an earlier activation.
 
-To check every zone and battle position, add `--mode exact` to a fresh search. Run `& $ygo status $run --details` to see the group counts.
+To check every zone and battle position, add `--mode exact` to a fresh search. Run `cargo ygo status DIR --details --summary` for the group counts.
 
 For a full deck, try [one of 15 starting positions](docs/guide.en.md#decks). Each deck has the same five-card hand against an open board, Ash Blossom in hand or Baronne on the field.
 

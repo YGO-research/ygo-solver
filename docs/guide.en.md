@@ -2,33 +2,42 @@
 
 [English home](../README.en.md) · [中文指南](guide.md) · [Deck comparisons](verification.md#english) · [Performance notes in Chinese](performance.md)
 
-## Build on Windows x64
+<a id="setup"></a>
 
-Install PowerShell 7, Git 2.49 or later and [stable Rust with the MSVC toolchain](https://rustup.rs/). In Visual Studio Build Tools, select **Desktop development with C++** and include the Windows SDK. The CLI runs without Python.
+## Build the solver
 
-```powershell
+Use the same commands on Windows, Linux and macOS. Install Git, [stable Rust with Cargo](https://rustup.rs/) and a native toolchain. The first build compiles the full card registry and can take over ten minutes.
+
+| Platform | Native tools |
+| --- | --- |
+| Windows | Rust MSVC toolchain, Visual Studio Build Tools with **Desktop development with C++** and the Windows SDK |
+| Linux | GCC or Clang, a linker and C development headers, e.g. `build-essential` on Debian or Ubuntu |
+| macOS | Xcode Command Line Tools |
+
+```sh
 git clone https://github.com/YGO-research/ygo-solver.git
-Set-Location ygo-solver
-.\run.ps1 setup
-.\run.ps1 build
-$ygo = '.\target\release\ygo-solver.exe'
+cd ygo-solver
+cargo setup
+cargo ygo --help
 ```
 
-`setup` reads [the pinned revisions](../tools/sources.json), checks out the engine next to this repository and verifies the SHA-256 hashes of 14 database files. A detached HEAD is expected. A conflicting engine revision or database file stops setup and leaves existing files intact. The first release build compiles the full card registry and can take several minutes.
+`cargo setup` needs Git and the Rust toolchain. It checks out the engine next to this repository, verifies the SHA-256 checksums of 14 card databases and downloads missing files. It stops on a conflict with the [pinned revisions](../tools/sources.json) and leaves existing files intact. With the required crates, engine and data in place, setup also works offline.
 
 ```text
 workspace/
 ├── ygo-solver/
 │   ├── data/examples/                README exercise
 │   ├── data/inputs/                  five decks with fixed openings
-│   └── target/release/ygo-solver.exe
+│   └── target/release/               native build outputs
 └── ygopro-core-rust/
-    └── data/external/BabelCDB/        local card data
+    └── data/external/BabelCDB/       local card databases
 ```
 
-To use a separate data directory, set `YGO_ROOT` to the directory containing `external/BabelCDB`. Once the engine and data are in place, run `build`. The build embeds the card catalog. If you update the databases in place, rebuild or pass `--fresh-cards` to read the SQLite files directly.
+Run the examples from the repository root. `cargo ygo` builds and runs the release binary. Use `--summary` for a compact view or omit it for full JSON. For repeated use, `cargo install --path . --locked` lets you replace `cargo ygo` with `ygo-solver` and start the binary directly. The `serve` command can handle multiple requests in a single process.
 
-Run the examples from the repository root in the same PowerShell session. Use fresh paths for new searches, branches and exported files. Resume and replay with the same solver, engine and card data that produced the records. The solver reads only the current snapshot and database formats.
+To use another card directory, set `YGO_ROOT` to the directory containing `external/BabelCDB`. The build embeds the card catalog. If you update the databases in place, rebuild or pass `--fresh-cards` to read the SQLite files directly.
+
+Use fresh paths for new searches, branches and exports. Resume and replay with the same solver, engine and card data that produced the records. The solver reads only the current snapshot and database formats.
 
 <a id="opening"></a>
 
@@ -38,14 +47,12 @@ The [README exercise](../data/examples/mo-ye.json) uses small teaching decks. Pl
 
 Skip to the next section if you already ran the README example.
 
-```powershell
-$run = '.\runs\mo-ye'
-$result = & $ygo search .\data\examples\mo-ye.json $run --progress-ms 0 | ConvertFrom-Json
-$result.current | Select-Object complete, scoped, field_groups, resource_groups, end_scenes
-(& $ygo graph $run | ConvertFrom-Json).graph | Select-Object terminal_walks, cycles
+```sh
+cargo ygo search data/examples/mo-ye.json runs/mo-ye --summary
+cargo ygo graph runs/mo-ye
 ```
 
-Expect `complete=True` and `scoped=True`. The default `smart` search has finished within its chosen scope. Players can repeatedly select and deselect a material before completing the summon, so `terminal_walks` is `infinite` even with a finite number of boards.
+Expect `complete=true` and `scoped=true`. The default `smart` search has finished within its chosen scope. Players can repeatedly select and deselect a material before completing the summon, so `terminal_walks` is `infinite` even with a finite number of boards.
 
 <a id="endings"></a>
 
@@ -59,20 +66,17 @@ Expect `complete=True` and `scoped=True`. The default `smart` search has finishe
 
 `field` compares the cards in one player’s Monster and Spell & Trap Zones, including copies, face-up or face-down status, counters and the materials attached to each Xyz Monster. `resources` also includes both hands, Graveyards, banished cards, LP and remaining Main and Extra Deck sizes. Both ignore slots, face-up battle positions, ordering within zones and the order of materials on a monster. A group describes a [recorded board](../src/search/view.rs). Its members can have different effect histories or different next draws.
 
-```powershell
-$fields = & $ygo scenes $run --group field | ConvertFrom-Json
-$fields.scenes | Format-Table id, node, variants
-& $ygo trace $run $fields.scenes[0].node --decisions
-& $ygo scenes $run --terminal --group resources --limit 5
-& $ygo scenes $run --terminal --group exact --card 69248256 --limit 5
+```sh
+cargo ygo scenes runs/mo-ye --group field --summary
+cargo ygo scenes runs/mo-ye --group resources --limit 5 --summary
+cargo ygo scenes runs/mo-ye --group exact --card 69248256 --limit 5 --summary
 ```
 
 `--group` implies terminal boards. `group_count` gives the number of matching groups and `matched_scenes` gives the number of concrete boards before grouping. Each row includes `variants`, the number of boards it represents, and a real `node` and `board` for replay. Pass `next_after` to `--after` to get the next page. An `exact` query only lists saved boards. To explore skipped choices, start a separate exact search.
 
-```powershell
-$full = '.\runs\mo-ye-exact'
-& $ygo search .\data\examples\mo-ye.json $full --mode exact --progress-ms 0
-(& $ygo status $full --details | ConvertFrom-Json).current
+```sh
+cargo ygo search data/examples/mo-ye.json runs/mo-ye-exact --mode exact --summary
+cargo ygo status runs/mo-ye-exact --details --summary
 ```
 
 Here `end_scenes=1067` with the same 29 resource groups and 9 fields. Chixiao with a Set Blackout alone accounts for 280 boards across seven Monster Zones, two battle positions, five back-row slots, the choice of drawing with Mo Ye and whether Imperm was spent. Exact searches list concrete boards by default. You can request either grouping on existing records. During a search, `status --details` counts groups recorded so far.
@@ -81,13 +85,16 @@ Here `end_scenes=1067` with the same 29 resource groups and 9 fields. Chixiao wi
 
 ## Find Chixiao and Blackout together
 
-```powershell
-$hit = & $ygo find $run '69248256+0:8:14821890' --terminal | ConvertFrom-Json
-$node = $hit.matches[0].node
-(& $ygo trace $run $node --decisions | ConvertFrom-Json).steps |
-    Format-Table node, actor, prompt, index
-& $ygo export $run $node .\runs\finish.json
-& $ygo verify .\runs\finish.json
+```sh
+cargo ygo find runs/mo-ye "69248256+0:8:14821890" --terminal --summary
+```
+
+Read the returned `node`. The examples below use `467` from one run. Substitute the node from your own results.
+
+```sh
+cargo ygo trace runs/mo-ye 467 --decisions --summary
+cargo ygo export runs/mo-ye 467 runs/finish.json
+cargo ygo verify runs/finish.json
 ```
 
 `69248256` asks for Chixiao in your Monster Zone. `0:8:14821890` asks for Blackout in your Spell & Trap Zone. By default, `find` returns one match from the recorded graph. Drop `--terminal` to include intermediate boards or add `--limit 5` to see more matches. A miss while work is pending means no match has been recorded yet.
@@ -104,32 +111,22 @@ A goal takes the form `seat:zone:card_id[:slot]`. Seats and slots start at 0. A 
 
 ### Did your opponent use Imperm on board 8?
 
-Use `$ygo` and `$run` from the README example. Start with Chixiao and a Set Blackout, then look for Infinite Impermanence (`10045474`) in your opponent’s hand (`1:2`) or Graveyard (`1:16`).
+Use the saved search in `runs/mo-ye`. Start with Chixiao and a Set Blackout, then look for Infinite Impermanence (`10045474`) in your opponent’s hand (`1:2`) or Graveyard (`1:16`).
 
-```powershell
-$board = '69248256+0:8:14821890'
-$held = & $ygo find $run "$board+1:2:10045474" --terminal --limit 10 | ConvertFrom-Json
-$used = & $ygo find $run "$board+1:16:10045474" --terminal --limit 10 | ConvertFrom-Json
-$held.matches.Count
-$used.matches.Count
+```sh
+cargo ygo find runs/mo-ye "69248256+0:8:14821890+1:2:10045474" --terminal --limit 10 --summary
+cargo ygo find runs/mo-ye "69248256+0:8:14821890+1:16:10045474" --terminal --limit 10 --summary
 ```
 
-After a complete `smart` search, each query returns four end states. Finding Imperm in the Graveyard alone tells you nothing about its timing or target. Pick one result and export the position just before activation. Use the full trace here. With only one legal target, `--decisions` skips the target selection.
+After a complete `smart` search, each query returns four end states. Finding Imperm in the Graveyard alone tells you nothing about its timing or target. In this run, the first node with Imperm in the Graveyard is `467`. In its trace, the `Chain 10045474` row has parent `43`. Substitute your own node and parent before exporting the position just before activation. Use the full trace here. With only one legal target, `--decisions` skips the target selection.
 
-```powershell
-$node = $used.matches[0].node
-$steps = (& $ygo trace $run $node | ConvertFrom-Json).steps
-$imperm = $steps | Where-Object { $_.answer.Chain.source.code -eq 10045474 }
-$before = '.\runs\before-imperm.json'
-& $ygo export $run $imperm.parent $before
-$state = & $ygo inspect $before --single | ConvertFrom-Json
-$state.board.cards | Where-Object location -eq 4 | Format-Table code, sequence
-
-$target = $steps | Where-Object { $_.actor -eq 1 -and $_.prompt -eq 'SelectCard' }
-$target.answer.Cards.cards[0].code
+```sh
+cargo ygo trace runs/mo-ye 467 --summary
+cargo ygo export runs/mo-ye 43 runs/before-imperm.json
+cargo ygo inspect runs/before-imperm.json --single
 ```
 
-Mo Ye (`20001443`) and the Swordsoul Token (`20001444`) are already on the field. The opponent picks a card only once in this line. The last command prints Mo Ye’s ID (`20001443`). With the Token already in play, you can still Synchro Summon Chixiao. Compare this with line A below, where your opponent chains Imperm to Mo Ye’s effect.
+Mo Ye (`20001443`) and the Swordsoul Token (`20001444`) are already on the field. The opponent’s `SelectCard` row in the trace identifies Mo Ye (`20001443`) as the target. With the Token already in play, you can still Synchro Summon Chixiao. Compare this with line A below, where your opponent chains Imperm to Mo Ye’s effect.
 
 <a id="replay"></a>
 
@@ -170,37 +167,17 @@ These three lines check the timing of Imperm. All begin with a Normal Summon of 
 | B | Pass on Mo Ye, chain Imperm to Chixiao | Chixiao | Taia, Blue-Eyes White Dragon | 30 |
 | C | Keep Imperm in hand | Chixiao and a Set Blackout | Taia, Blue-Eyes White Dragon | 34 |
 
-Multiple Chain orders can lead to the same board. To reproduce these three sequences, use `--single` to stop at every prompt. The arrays below are original menu indices for this fixture and this action order. A zero always selects the first item at that prompt, which could mean selecting a card, confirming a choice or passing.
+Multiple Chain orders can lead to the same board. The optional [replay helper](../tools/replay_example.py) uses Python 3.10 or later. It steps through the original choices with `--single`, saves each decision window and verifies all three routes.
 
-```powershell
-$show = @(0,4,0,0,1,0)
-$synchro = @(0,0,0,0,0,0,0,1,0,6,0,0,0,1,1)
-$lines = [ordered]@{
-    A = $show + @(1) + (@(0) * 8)
-    B = $show + $synchro + @(1) + (@(0) * 8)
-    C = $show + $synchro + (@(0) * 13)
-}
-
-$dest = New-Item -ItemType Directory -Path .\runs\replay
-foreach ($label in $lines.Keys) {
-    $state = '.\data\examples\mo-ye.json'
-    $step = 0
-    foreach ($choice in $lines[$label]) {
-        $step++
-        $file = Join-Path $dest.FullName "$label-$step.json"
-        & $ygo step $state $choice $file --single | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw "$label / $step" }
-        $state = $file
-    }
-    & $ygo verify $state
-}
+```sh
+cargo replay-example runs/replay
 ```
 
 Each replay should report `verified=true` and `TurnEnd`. A step 6 is the response window after revealing Taia. B step 21 is the window after Chixiao joins the Chain. In both prompts, player 1 can choose `0` to pass or `1` to activate Imperm.
 
-```powershell
-(& $ygo inspect .\runs\replay\A-6.json --single | ConvertFrom-Json).actions
-(& $ygo inspect .\runs\replay\B-21.json --single | ConvertFrom-Json).actions
+```sh
+cargo ygo inspect runs/replay/A-6.json --single --summary
+cargo ygo inspect runs/replay/B-21.json --single --summary
 ```
 
 The nine fields count from the opening hand, including setting Taia and simply ending the turn. Start from step 6 of line A after revealing Taia and five fields remain. Chaining Imperm immediately leaves just one.
@@ -211,21 +188,19 @@ The nine fields count from the opening hand, including setting Taia and simply e
 
 Use [the replay instructions](#replay) to create `A-6.json` if you haven’t already. Start just after Mo Ye reveals Taia, then search the branch where your opponent chains Imperm.
 
-```powershell
-$window = '.\runs\window'
-& $ygo search .\runs\replay\A-6.json $window --mode exact --edges 256 --progress-ms 0
-(& $ygo here $window | ConvertFrom-Json).choices
-$early = & $ygo branch $window 0 .\runs\early --action 1 --progress-ms 0 | ConvertFrom-Json
-$early.current | Select-Object complete, end_scenes
+```sh
+cargo ygo search runs/replay/A-6.json runs/window --mode exact --edges 256 --summary
+cargo ygo here runs/window
+cargo ygo branch runs/window 0 runs/early --action 1 --summary
 ```
 
 Node 0 now refers to the saved window. Activating Imperm here leaves one end board. `branch` writes an independent search. To stay in the original graph, move its active root with `focus`.
 
-```powershell
-& $ygo focus $window 0 --action 0
-& $ygo resume $window --edges 5000
-& $ygo focus $window --home
-& $ygo status $window
+```sh
+cargo ygo focus runs/window 0 --action 0
+cargo ygo resume runs/window --edges 5000 --summary
+cargo ygo focus runs/window --home
+cargo ygo status runs/window --summary
 ```
 
 `focus --back` returns to the previous root. `--home` restores the original root. `resume` works within the active root. `--action` selects an original menu index and `--choice` selects a filtered index. Check `here` or `node` before picking an action in another position.
@@ -244,21 +219,39 @@ Each row uses the same five-card hand in three [starting positions](../data/inpu
 | Salamangreat | [Open](../data/inputs/salam-open.json) | [Ash](../data/inputs/salam-ash.json) | [Baronne](../data/inputs/salam-field.json) |
 | Ryzeal | [Open](../data/inputs/ryzeal-open.json) | [Ash](../data/inputs/ryzeal-ash.json) | [Baronne](../data/inputs/ryzeal-field.json) |
 
-The commands below start Swordsoul against Baronne. To try another position, replace `sword-field.json` with the file you picked and give `$deck` a new path. The first run stops after at most 5,000 recorded answers. Use `resume` to keep searching.
+The commands below start Swordsoul against Baronne. To try another position, replace `sword-field.json` with the file you picked and replace `runs/sword` with a new path. The first run stops after at most 5,000 recorded answers. Use `resume` to keep searching.
 
-```powershell
-$deck = '.\runs\sword'
-& $ygo search .\data\inputs\sword-field.json $deck --mode exact --edges 5000 --profile
-& $ygo status $deck
-& $ygo resume $deck --edges 5000
-& $ygo profile $deck --run 1
-& $ygo choices $deck --actor 1
-& $ygo steps $deck
+```sh
+cargo ygo search data/inputs/sword-field.json runs/sword --mode exact --edges 5000 --profile --summary
+cargo ygo status runs/sword --summary
+cargo ygo resume runs/sword --edges 5000 --summary
+cargo ygo profile runs/sword --run 1
+cargo ygo choices runs/sword --actor 1
+cargo ygo steps runs/sword
 ```
 
 - `--edges` caps new answers recorded in this invocation, including forced answers. Workers may evaluate more. `--ms` sets a time budget.
-- In a second PowerShell window, use `& .\target\release\ygo-solver.exe pause .\runs\sword`. Wait for the current batch to commit before running `resume` or `focus`.
+- Press Ctrl+C or run `cargo ygo pause runs/sword` in a second terminal. Wait for the current batch to commit before running `resume` or `focus`.
 - `--profile` records timing. `choices` groups work by action type and `steps` groups it by depth. Collect engine-level counters separately with `--hotspots`.
+
+### Batch searches and memory limits
+
+Use `cargo hands` to run all 15 positions. This task, `cargo deck-check` and `cargo replay-example` require Python 3.10 or later. The task runner finds Python automatically, or you can set `PYTHON` to a specific interpreter.
+
+```sh
+cargo hands runs/batch --mode smart --edges 50000 --profile
+```
+
+Each position gets its own directory. The batch writes `summary.jsonl`. With `--profile`, it also writes `choices.json`, `steps.json` and `timing.json`. To continue one position, run `cargo ygo resume runs/batch/branded-ash --edges 5000 --summary`.
+
+To start from the first three layers of branches, generate a probe and import it for the five Ash Blossom scenarios. The budget includes imported answers.
+
+```sh
+cargo ygo probe data/five.json runs/probe
+cargo hands runs/from-probe --probe runs/probe --edges 50000
+```
+
+`--memory-mb` sets a soft budget for searches and caches. Windows reports private committed bytes, Linux uses anonymous resident memory plus swap, and macOS uses physical footprint. The solver reports peak resident memory separately as `peak_resident`. Compare performance on the same OS and hardware.
 
 <a id="modes"></a>
 
@@ -287,4 +280,4 @@ Copy [the small example](../data/examples/mo-ye.json), keep `seed` and `flags`, 
 
 For a different opening hand, `search` accepts `--hand "id|id"` and `--opp-hand "id|id"`. Your cards must already be in your deck. You may specify up to the hand size. Deck order fills the remaining slots. Opposing cards absent from the deck can replace placeholders.
 
-For an ongoing Chain, once-per-turn limits or Graveyard history, continue from an exported snapshot. Hand-editing a board cannot reconstruct earlier choices. Check [privacy guidance](../SECURITY.md#english) before sharing files. Run `& $ygo --help` for more options. CLI help and errors are currently in Chinese.
+For an ongoing Chain, once-per-turn limits or Graveyard history, continue from an exported snapshot. Hand-editing a board cannot reconstruct earlier choices. Check [privacy guidance](../SECURITY.md#english) before sharing files. Run `cargo ygo --help` for more options. CLI help and errors are currently in Chinese.

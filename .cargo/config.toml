@@ -1,0 +1,16 @@
+[alias]
+# The setup tool must build before the sibling engine checkout exists.
+xtask = ["run", "--quiet", "--locked", "--manifest-path", "tools/xtask/Cargo.toml", "--"]
+setup = "xtask setup"
+deck-check = "xtask deck-check"
+hands = "xtask hands"
+replay-example = "xtask replay-example"
+extract-hands = "xtask extract-hands"
+plot-benchmarks = "xtask plot-benchmarks"
+ygo = ["run", "--quiet", "--release", "--locked", "--"]
+
+[build]
+jobs = 2
+
+[env]
+RUST_MIN_STACK = "16777216"

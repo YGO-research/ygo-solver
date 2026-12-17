@@ -12,7 +12,7 @@ body:
       label: 复现命令与输入 · Reproduction
       description: 请提供完整命令和可公开的起局名。Include the mode, limits, and any prior actions.
       placeholder: |
-        .\run.ps1 search .\data\examples\mo-ye.json .\runs\issue --mode exact --progress-ms 0
+        cargo ygo search data/examples/mo-ye.json runs/issue --mode exact --summary
     validations:
       required: true
   - type: textarea
@@ -26,7 +26,7 @@ body:
     id: version
     attributes:
       label: 环境和版本 · Environment and revisions
-      description: Windows 版本、求解器与引擎提交号、卡库来源。Include OS, both Git revisions, and card data source.
+      description: 操作系统和架构、求解器与引擎提交号、卡库来源。Include OS, both Git revisions, and card data source.
     validations:
       required: true
   - type: textarea

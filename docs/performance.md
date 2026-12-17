@@ -200,13 +200,9 @@
 
 在[环境准备](guide.md)完成后安装 Python 3.12。从仓库根目录运行，两个报告路径需尚未使用。
 
-```powershell
-.\run.ps1 deck-check --all --edges 50000 --repeat 3 --report .\target\deck-plan.json
-$slow = @(
-    'gunkan', 'branded-field', 'ryzeal-field', 'salam-open', 'sky-open', 'sky-field',
-    'sword-open', 'sword-ash', 'contact', 'drake-shark', 'moon', 'springans'
-)
-.\run.ps1 deck-check --only @slow --edges 50000 --repeat 7 --report .\target\deck-plan-followup.json
+```sh
+cargo deck-check --all --edges 50000 --repeat 3 --report target/deck-plan.json
+cargo deck-check --only gunkan branded-field ryzeal-field salam-open sky-open sky-field sword-open sword-ash contact drake-shark moon springans --edges 50000 --repeat 7 --report target/deck-plan-followup.json
 ```
 
 仓库中的 [CSV](benchmarks/deck-plan.csv) 每行对应一次进程运行，共 426 行。首轮有 43 × 3 对，复测有 12 × 7 对。要重建包含分阶段计时的明细，把 `--report 文件` 换成 `--out 新目录`，从每局 `base-N`、`new-N` 下的 `profile-000001.json` 读取。保留完整数据库会多占用数 GiB 空间。
@@ -289,12 +285,9 @@ $slow = @(
 
 用下面的命令可以复跑新版的莫邪练习。旧程序未随仓库发布。若需隔离单个选项的影响，可在新目录用同一程序追加 `--zones all` 或 `--positions all`，记录停止原因和回答数后再比较。
 
-```powershell
-$ygo = '.\target\release\ygo-solver.exe'
-$sample = & $ygo search .\data\examples\mo-ye.json .\runs\layout-smart --mode smart --profile --progress-ms 0 --edges 8000000 --disk-mb 4096 | ConvertFrom-Json
-$sample.current
-$sample.profile.wall_ms
-& $ygo verify-reductions .\runs\layout-smart
+```sh
+cargo ygo search data/examples/mo-ye.json runs/layout-smart --mode smart --profile --progress-ms 0 --edges 8000000 --disk-mb 4096
+cargo ygo verify-reductions runs/layout-smart
 ```
 
 <a id="branded-ash"></a>
@@ -385,22 +378,10 @@ $sample.profile.wall_ms
 
 从 YGO Solver 仓库根目录运行。下面选用主样本，保留双方所有响应，记录到 100 万条。换起手时从 [CSV](benchmarks/branded-hands.csv) 的 `hand` 列读取对应的卡号串，输出到新目录即可。
 
-```powershell
-$ygo = '.\target\release\ygo-solver.exe'
-$world = '.\data\inputs\branded-ash.json'
-$dir = '.\runs\branded-ash-1'
-$cards = Import-Csv .\docs\benchmarks\branded-hands.csv
-$hand = ($cards | Where-Object hand_id -eq 1 | Select-Object -First 1).hand
-$options = @('--mode', 'smart', '--opponent', 'all', '--threads', '6', '--parents', '12',
-             '--memory-mb', '1024', '--disk-mb', '4096', '--profile', '--progress-ms', '0')
-$r = & $ygo search $world $dir --hand $hand @options --edges 1000000 | ConvertFrom-Json
-$r.current
-$r.profile.wall_ms
-(& $ygo status $dir --details | ConvertFrom-Json).current
-$hit = & $ygo find $dir 44146295 --terminal | ConvertFrom-Json
-if ($hit.matches.Count) {
-    & $ygo trace $dir $hit.matches[0].node --decisions
-}
+```sh
+cargo ygo search data/inputs/branded-ash.json runs/branded-ash-1 --hand "44362883|62962630|68468459|14558127|24224830" --mode smart --opponent all --threads 6 --parents 12 --memory-mb 1024 --disk-mb 4096 --profile --progress-ms 0 --edges 1000000
+cargo ygo status runs/branded-ash-1 --details --summary
+cargo ygo find runs/branded-ash-1 44146295 --terminal --summary
 ```
 
 把 `--edges 1000000` 换成 `--ms 5000 --edges 8000000` 可复跑限时搜索。`--group resources` 和 `--group field` 也能读取旧版记录，使用本版本的分组标准。`field` 在本例中只看我方。`end_scenes` 是保留下来的具体终场数。旧版与新版不会按同一顺序写入节点，比较时应按起局、模式和目标核对，不能把节点号当成通用的动作编号。
@@ -409,7 +390,7 @@ if ($hit.matches.Count) {
 
 ## 重绘首页图表
 
-在 Windows 上用 Python 3.12 和 Pillow 运行 `python tools/plot_benchmarks.py`。脚本使用微软雅黑和 Segoe UI，在 `assets/benchmarks/` 下生成中英文各三张图，每张都有桌面和窄屏两个版本。指定 `--output 目录` 可将新图写到别处。重绘只读取已有数据，无需编译或运行求解器。
+安装 Python 3.10 或更高版本和 Pillow，运行 `cargo plot-benchmarks`。脚本优先使用系统中已有的字体。缺少中英文字体时可安装 Noto Sans CJK 和 DejaVu Sans。脚本在 `assets/benchmarks/` 下生成中英文各三张图，每张都有桌面和窄屏两个版本。指定 `--output 目录` 可将新图写到别处。重绘只读取已有数据，无需编译或运行求解器。
 
 | 图表 | 数据与计算方法 |
 | --- | --- |

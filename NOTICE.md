@@ -19,8 +19,8 @@ YGO Solver is licensed under [AGPL-3.0-or-later](LICENSE). Third-party code and 
 构建、搜索和牌组检查都直接使用仓库中的[样例](data/inputs/)。只有重新提取样例时才需要 Python 3.14 的 `compression.zstd`。[提取脚本](tools/five_hands.py)加上 `--download` 后会在内存中读取上游原库，核对 SHA-256 后再解压。若本地已有 `data/books/match2.jsonl.zst`，可去掉 `--download` 离线提取。<br>
 The build, searches and deck checks work without the source book. Regenerating the examples requires Python 3.14 with `compression.zstd`. With `--download`, the script reads the pinned book into memory and checks its SHA-256 before decompression. Omit the flag to use a local copy at `data/books/match2.jsonl.zst`.
 
-```powershell
-python -B .\tools\five_hands.py .\target\five.json --scenarios .\target\inputs --download
+```sh
+cargo extract-hands target/five.json --scenarios target/inputs --download
 ```
 
 请使用新的输出路径。发布可执行文件时请留意，[构建脚本](build.rs)会把预载卡片数据写入二进制文件。<br>

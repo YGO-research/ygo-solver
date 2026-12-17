@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="Cargo.toml"><img src="https://img.shields.io/badge/Rust-2024-C65D35?style=flat-square&amp;logo=rust&amp;logoColor=white&amp;labelColor=24292F" alt="Rust edition 2024"></a>
-  <a href="docs/guide.md"><img src="https://img.shields.io/badge/Windows-x64-2874C2?style=flat-square&amp;labelColor=24292F" alt="Windows x64"></a>
+  <a href="docs/guide.md"><img src="https://img.shields.io/badge/OS-Windows%20%C2%B7%20Linux%20%C2%B7%20macOS-2874C2?style=flat-square&amp;labelColor=24292F" alt="Windows, Linux, macOS"></a>
   <a href="https://github.com/YGO-research/ygopro-core-rust"><img src="https://img.shields.io/badge/Engine-ygopro--core--rust-087F75?style=flat-square&amp;labelColor=24292F" alt="Engine: ygopro-core-rust"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0--or--later-6554C0?style=flat-square&amp;labelColor=24292F" alt="AGPL-3.0-or-later"></a>
 </p>
@@ -60,42 +60,30 @@ YGO Solver 从初始局面或对局快照出发，固定牌序和随机种子。
 
 ## 快速开始
 
-在 Windows x64 上安装 PowerShell 7、Git 2.49 或更高版本、[Rust 稳定版（MSVC）](https://rustup.rs/)，并在 Visual Studio Build Tools 中勾选「使用 C++ 的桌面开发」。
+Windows、Linux 和 macOS 都使用同一组命令。先安装 Git、[稳定版 Rust](https://rustup.rs/) 和[本机编译工具](docs/guide.md#setup)。日常搜索无需 Python。
 
-### 搜完动图里的这一手
-
-在 PowerShell 中运行以下命令。`setup` 会下载引擎和卡库。首次编译要处理全部卡片脚本，可能需要十几分钟。
-
-```powershell
+```sh
 git clone https://github.com/YGO-research/ygo-solver.git
-Set-Location ygo-solver
-.\run.ps1 setup
-.\run.ps1 build
-
-$ygo = '.\target\release\ygo-solver.exe'
-$run = '.\runs\mo-ye'
-$result = & $ygo search .\data\examples\mo-ye.json $run --progress-ms 0 | ConvertFrom-Json
-$result.current | Select-Object complete, field_groups, resource_groups, end_scenes
+cd ygo-solver
+cargo setup
+cargo ygo search data/examples/mo-ye.json runs/mo-ye --summary
 ```
 
-默认使用 `smart`。搜完后，`complete` 应为 `True`，后三列依次为 `9`、`29`、`53`。重新搜索时，请给 `$run` 换个新路径。要继续暂停的搜索，运行 `& $ygo resume $run`。
+`cargo setup` 获取固定版本的引擎，下载并校验卡库。`cargo ygo` 自动编译并运行求解器。第一次编译包含所有卡片脚本，可能需要十几分钟。
+
+默认模式是 `smart`。上面的相剑起手应返回 `complete=true`、`field_groups=9`、`resource_groups=29` 和 `end_scenes=53`。去掉 `--summary` 可获取完整 JSON。重新搜索时请换一个新目录，继续已暂停的搜索用 `cargo ygo resume runs/mo-ye --summary`。
 
 ### 查一条对手用过泡影的路线
 
-在同一个 PowerShell 窗口里，筛出我方场上有赤霄和暗转、对手墓地里有泡影的终场。回放时只看对手做过的选择。
+从刚才的搜索结果中，筛出我方场上有赤霄和暗转、对手墓地里有泡影的终场。
 
-```powershell
-$goal = '69248256+0:8:14821890+1:16:10045474'
-$hit = & $ygo find $run $goal --terminal | ConvertFrom-Json
-$node = $hit.matches[0].node
-(& $ygo trace $run $node --decisions | ConvertFrom-Json).steps |
-    Where-Object actor -eq 1 |
-    Format-Table prompt, index
+```sh
+cargo ygo find runs/mo-ye "69248256+0:8:14821890+1:16:10045474" --terminal --summary
 ```
 
-这条路线中，两次 `SelectChain` 的选项依次是 `0` 和 `1`。对手先放行，等衍生物登场后才发动泡影。[快照和选卡记录](docs/guide.md#imperm)能确认泡影的目标是莫邪。要验证对手提前交泡影会怎样，可以回到莫邪发动效果的那一步，单独搜索对手连锁泡影的分支。
+查看 `actor=1` 的两行。对手先放行（`Pass`），等衍生物登场后才发动泡影（`Chain 10045474`）。通过[快照和选卡记录](docs/guide.md#imperm)可以核对泡影的目标。想看对手提前交泡影的结果，可以[从响应窗口继续搜](docs/guide.md#branch)。
 
-要逐一检查格位和攻守，新建搜索时加上 `--mode exact`，再用 `& $ygo status $run --details` 查看分组数。
+要逐一核对格位和攻守，新建搜索时加上 `--mode exact`，再用 `cargo ygo status 目录 --details --summary` 查看分组数。
 
 换成完整卡组时，可以从[五副牌的 15 个起局](docs/guide.md#decks)里挑一个。每副牌的五张起手固定，方便对比无干扰、对手手里有灰流丽、对手场上有鲜花女男爵这三种情况。
 

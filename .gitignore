@@ -1,4 +1,5 @@
 /target/
+/tools/xtask/target/
 /runs/
 /data/books/
 *.tmp

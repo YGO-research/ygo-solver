@@ -21,6 +21,9 @@ rusqlite = { version = "0.40.2", features = ["bundled","fallible_uint"] }
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_Threading", "Win32_System_ProcessStatus"] }
 
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
 [build-dependencies]
 ygo-core = { path = "../ygopro-core-rust/ygo-core" }
 

@@ -1,4 +1,4 @@
-//! Windows 搜索命令。只读列表和统计查询无需加载规则库。
+//! 搜索命令。只读列表和统计查询无需加载规则库。
 mod reports;
 use crate::cli::{open, save_json, show};
 use serde_json::{Value, json};
@@ -380,7 +380,7 @@ fn id(s: &str) -> SearchResult<NodeId> {
 fn draw_progress(p: &Progress) {
     let s = &p.total;
     eprintln!(
-        "已走 {} 条回答（自动 {}） · 终止路径 {} · 待办 {} · 阻塞 {} · 最大分叉 {} · 深度 {} · {:.0} 回答/秒 · 私有内存 {:.1} MiB",
+        "已走 {} 条回答（自动 {}） · 终止路径 {} · 待办 {} · 阻塞 {} · 最大分叉 {} · 深度 {} · {:.0} 回答/秒 · 内存占用 {:.1} MiB",
         s.edges,
         s.forced,
         s.turns + s.wins,
