@@ -48,7 +48,7 @@ The [README exercise](../data/examples/mo-ye.json) uses small teaching decks. Pl
 Skip to the next section if you already ran the README example.
 
 ```sh
-cargo ygo search data/examples/mo-ye.json runs/mo-ye --summary
+cargo ygo search data/examples/mo-ye.json runs/mo-ye --threads 4 --summary
 cargo ygo graph runs/mo-ye
 ```
 
@@ -89,7 +89,7 @@ Here `end_scenes=1067` with the same 29 resource groups and 9 fields. Chixiao wi
 cargo ygo find runs/mo-ye "69248256+0:8:14821890" --terminal --summary
 ```
 
-Read the returned `node`. The examples below use `467` from one run. Substitute the node from your own results.
+Several lines can reach the same board. Changing the thread count can change the order in which branches enter the graph, the node IDs and the first line that `find` returns. The four-thread example gave `node=467`. Use the node ID from your own search below.
 
 ```sh
 cargo ygo trace runs/mo-ye 467 --decisions --summary

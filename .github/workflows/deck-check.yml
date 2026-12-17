@@ -50,7 +50,7 @@ jobs:
         run: cargo clippy --release --locked --lib --bins --no-deps -- -D warnings
 
       - name: Search the README opening hand
-        run: cargo ygo search data/examples/mo-ye.json runs/mo-ye --summary
+        run: cargo ygo search data/examples/mo-ye.json runs/mo-ye --threads 4 --summary
 
       - name: Find Chixiao and Blackout after Imperm
         run: cargo ygo find runs/mo-ye "69248256+0:8:14821890+1:16:10045474" --terminal --summary

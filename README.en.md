@@ -65,10 +65,12 @@ The same commands work on Windows, Linux and macOS. Install Git, [stable Rust](h
 git clone https://github.com/YGO-research/ygo-solver.git
 cd ygo-solver
 cargo setup
-cargo ygo search data/examples/mo-ye.json runs/mo-ye --summary
+cargo ygo search data/examples/mo-ye.json runs/mo-ye --threads 4 --summary
 ```
 
 `cargo setup` fetches the pinned engine and verifies the card databases. `cargo ygo` builds and runs the solver. The first build compiles every card script and can take over ten minutes.
+
+The example uses four threads so you can follow the node IDs in the guide. Omit `--threads 4` to let the solver choose the thread count.
 
 The default mode is `smart`. For this hand, expect `complete=true`, `field_groups=9`, `resource_groups=29` and `end_scenes=53`. Omit `--summary` for full JSON. Start each new search in a fresh directory. To continue a paused search, run `cargo ygo resume runs/mo-ye --summary`.
 

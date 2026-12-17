@@ -48,7 +48,7 @@ workspace/
 已运行首页命令时直接看下一节。新建搜索时执行以下命令。
 
 ```sh
-cargo ygo search data/examples/mo-ye.json runs/mo-ye --summary
+cargo ygo search data/examples/mo-ye.json runs/mo-ye --threads 4 --summary
 cargo ygo graph runs/mo-ye
 ```
 
@@ -91,7 +91,7 @@ cargo ygo status runs/mo-ye-exact --details --summary
 cargo ygo find runs/mo-ye "69248256+0:8:14821890" --terminal --summary
 ```
 
-记下输出中的 `node`。下面以一次实测的 `467` 为例，运行时请换成本次搜索返回的节点号。
+同一个终场可以有多条路线。线程数会影响求解器记录分支的顺序，节点号和 `find` 返回的第一条路线也可能随之变化。示例固定 4 个线程，这次得到 `node=467`。运行下面的命令时请用你查到的节点号。
 
 ```sh
 cargo ygo trace runs/mo-ye 467 --decisions --summary

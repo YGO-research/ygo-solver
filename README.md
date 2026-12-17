@@ -66,10 +66,12 @@ Windows、Linux 和 macOS 都使用同一组命令。先安装 Git、[稳定版 
 git clone https://github.com/YGO-research/ygo-solver.git
 cd ygo-solver
 cargo setup
-cargo ygo search data/examples/mo-ye.json runs/mo-ye --summary
+cargo ygo search data/examples/mo-ye.json runs/mo-ye --threads 4 --summary
 ```
 
 `cargo setup` 获取固定版本的引擎，下载并校验卡库。`cargo ygo` 自动编译并运行求解器。第一次编译包含所有卡片脚本，可能需要十几分钟。
+
+示例固定 4 个线程，方便对照指南中的节点号。平时可以省略 `--threads 4`，由求解器自动选择线程数。
 
 默认模式是 `smart`。上面的相剑起手应返回 `complete=true`、`field_groups=9`、`resource_groups=29` 和 `end_scenes=53`。去掉 `--summary` 可获取完整 JSON。重新搜索时请换一个新目录，继续已暂停的搜索用 `cargo ygo resume runs/mo-ye --summary`。
 
