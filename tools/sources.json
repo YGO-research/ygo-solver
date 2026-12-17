@@ -1,0 +1,26 @@
+{
+  "engine": {
+    "repository": "YGO-research/ygopro-core-rust",
+    "revision": "6c20a3e6989e00aa5b68ef20d539b8eb531cefe0"
+  },
+  "cards": {
+    "repository": "ProjectIgnis/BabelCDB",
+    "revision": "f59125367f43ae566604e75ea4f5307fcc83b349",
+    "sha256": {
+      "cards-rush.cdb": "ab9a3128b098b5ea85987d1cbc3c90987e574df3a59398c4196f7103d7567273",
+      "cards-skills-unofficial.cdb": "d64bd027d347e3aa0bad2ab00af3d4749623542ab4323f5c1ce43593e674d933",
+      "cards-skills.cdb": "4bb2e1ad111d780a9dc217e865c3a915c4a8ea6606ea60c7141646c0ed443009",
+      "cards-unofficial.cdb": "ebc1c1c5e26472d04aa7560f801d33ed36ed11ba17329ef09d003e411f8b7465",
+      "cards.cdb": "42ea105c48b62ee482038d5ee348cb1a2b0e6fa76e88df3b2025ae5ef4ca58ce",
+      "goat-entries.cdb": "042ffc3de692245d13d144656a79a34cb114d291ddd0c93a21bee9c0e607b4b4",
+      "prerelease-betb-en.cdb": "618d03694a5c7184ad441dbcd503d805d8600f234c76adfc7bb1c93cbee5ac74",
+      "prerelease-cards-rush.cdb": "be8aa82b4e88e53b42bea301ef8ff2a0ec19e98b6364c9ffccd6d741f90088bd",
+      "prerelease-dbgv.cdb": "f407ca39493cf4b42e3b92a86c5ff409ddd720e6e9abab15fdd0b009e9217054",
+      "prerelease-imph.cdb": "bf34a9ad26140a186e8b2d8fdf9c73f56469ad8f6d93f62ed43eb77d2814b276",
+      "prerelease-others.cdb": "6e68d365686a202804d503b1eb1c08fb64aff3bb768ff128a97bcb482a18b74e",
+      "prerelease-rv02.cdb": "e4349ee39bb3edf6c0d7185bd430e7ba49092ddb72d5e435a7d1952a97f30bf8",
+      "prerelease-yac1.cdb": "8ff5bc86349a40c212f4598b53e2dc2a5001874264e3f5e17d21602a1274a44b",
+      "release-betb.cdb": "939a33357d6d43e0c392a33df4e31034152a7bec09696041239cded0d8d8e3ae"
+    }
+  }
+}

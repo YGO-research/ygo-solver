@@ -1,0 +1,19 @@
+name: 功能建议 · Feature request
+description: 描述一个希望求解器能解决的具体对局问题。Describe a concrete duel question.
+body:
+  - type: textarea
+    id: example
+    attributes:
+      label: 起局与问题 · Starting position and question
+      description: 你有哪些手牌？对手有哪些干扰？你在哪一步遇到了问题？Describe your hand, the opposing threats and the decision you want to explore.
+      placeholder: |
+        莫邪的效果被无效后，怎样才能继续做出赤霄？我方还能用哪些补点？
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 期望结果 · Desired result
+      description: 你想找一条可行路线、比较对手的不同应对，还是列出所有终场？Would you like one line, a comparison of replies or all reachable boards?
+    validations:
+      required: true

@@ -1,0 +1,55 @@
+name: Deck equivalence
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**/*.md', 'assets/**', '.github/ISSUE_TEMPLATE/**', 'LICENSE']
+  pull_request:
+    paths-ignore: ['**/*.md', 'assets/**', '.github/ISSUE_TEMPLATE/**', 'LICENSE']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deck-check-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: ygo-solver
+    steps:
+      - name: Check out YGO Solver
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ygo-solver
+          persist-credentials: false
+
+      - name: Prepare the pinned engine and card data
+        run: .\run.ps1 setup
+
+      - name: Check Rust formatting
+        run: cargo fmt --check
+
+      - name: Lint the library and CLI
+        run: .\run.ps1 lint
+
+      - name: Compare end boards and replay skipped slot and position choices
+        run: .\run.ps1 deck-check --layouts
+
+      - name: Compare both players' choices on a pull request
+        if: github.event_name == 'pull_request'
+        run: .\run.ps1 deck-check --only sword-baronne gunkan sky-ash branded-vs-sword sword-vs-ryzeal
+
+      - name: Compare all 43 starting positions
+        if: github.event_name != 'pull_request'
+        run: .\run.ps1 deck-check --all --edges 25000
+
+      - name: Resume the same paused positions on both sides
+        if: github.event_name == 'workflow_dispatch'
+        run: .\run.ps1 deck-check --only sword-baronne gunkan sky-ash sword-vs-ryzeal --resume-at 12000 --edges 32000

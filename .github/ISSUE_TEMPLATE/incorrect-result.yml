@@ -1,0 +1,37 @@
+name: 搜索结果或运行异常 · Bug report
+description: 报告漏选项、不同终场、续搜差异或运行错误。Report missing choices, replay mismatches, or errors.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        优先使用内置样例或匿名起局。请勿上传完整搜索库、私人牌表或凭据。
+        Prefer a built-in fixture or a minimal public example. Omit private decks, search databases, and credentials.
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现命令与输入 · Reproduction
+      description: 请提供完整命令和可公开的起局名。Include the mode, limits, and any prior actions.
+      placeholder: |
+        .\run.ps1 search .\data\examples\mo-ye.json .\runs\issue --mode exact --progress-ms 0
+    validations:
+      required: true
+  - type: textarea
+    id: difference
+    attributes:
+      label: 预期与实际 · Expected and observed behavior
+      description: 指明首次出现差异的提示、席位或动作。Include the first differing prompt, player, or choice if known.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 环境和版本 · Environment and revisions
+      description: Windows 版本、求解器与引擎提交号、卡库来源。Include OS, both Git revisions, and card data source.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 进度或错误 · Status or error
+      description: 可粘贴 current 字段、第一处不一致的回答或已脱敏的错误信息。Include the current summary, first mismatched answer or a redacted error.
+      render: text

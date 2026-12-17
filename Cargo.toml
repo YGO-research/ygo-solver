@@ -1,0 +1,41 @@
+[package]
+name = "ygo-solver"
+version = "0.1.0"
+edition = "2024"
+description = "A single-turn Yu-Gi-Oh! solver for enumerating reachable end boards and replaying decision paths."
+repository = "https://github.com/YGO-research/ygo-solver"
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+default-run = "ygo-solver"
+
+[dependencies]
+ygo-core = { path = "../ygopro-core-rust/ygo-core" }
+ygo-cards = { path = "../ygopro-core-rust/ygo-cards" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+mimalloc = "0.1.52"
+rustc-hash = "2.1.3"
+rusqlite = { version = "0.40.2", features = ["bundled","fallible_uint"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_Threading", "Win32_System_ProcessStatus"] }
+
+[build-dependencies]
+ygo-core = { path = "../ygopro-core-rust/ygo-core" }
+
+[features]
+# Only for tests on deliberately reduced builds. The default requires the pinned full registry.
+dev-cards = []
+allocation-meter = []
+system-allocator = []
+
+[profile.release]
+lto = "off"
+debug = 0
+
+[profile.release.package.ygo-core]
+codegen-units = 1
+
+[profile.dev]
+debug = 0
